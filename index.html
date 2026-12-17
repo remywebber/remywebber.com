@@ -258,6 +258,11 @@
   }
   /* reduce spacing between the two lines and make both slightly smaller */
   #contact h2 .lead{display:block;margin-bottom:0;font-size:0.98em;line-height:1;color:#8D7153;}
+  /* Invisible link laid over the "Let's Work Together!" text — no visual
+     change, but clicking it goes to the contact page. */
+  #contact h2 .lead-text{position:relative;display:inline-block;vertical-align:top;}
+  #contact h2 .contact-hit{position:absolute;inset:-8px -6px;cursor:pointer;background:transparent;border:0;}
+  #contact h2 .contact-hit:focus-visible{outline:2px solid var(--ink);outline-offset:2px;}
   #contact h2 .sub{display:block;font-size:0.82em;margin-top:0;line-height:1;}
   .contact-details{font-size:0.9rem;color:var(--muted);} 
   .contact-details .row{
@@ -317,7 +322,7 @@
 </div>
 
 <section id="contact">
-  <h2><span class="lead">Let's Work Together!</span><br><span class="sub">Available for all narrative, documentary, music video,<br>and commercial work</span></h2>
+  <h2><span class="lead"><span class="lead-text">Let's Work Together!<a class="contact-hit" href="contact/" aria-label="Contact Remy Webber"></a></span></span><br><span class="sub">Available for all narrative, documentary, music video,<br>and commercial work</span></h2>
   <div class="contact-details">
     <div class="row"><span>Email</span><a href="mailto:info@remywebber.com">info@remywebber.com</a></div>
     <div class="row"><a class="ig-label" href="https://www.instagram.com/remy_webber/" rel="me noopener noreferrer" target="_blank">Instagram<img src="images/icons/instagram.png" alt="Instagram"></a><a href="https://www.instagram.com/remy_webber/" rel="me noopener noreferrer" target="_blank">@remy_webber</a></div>
@@ -342,34 +347,55 @@
        the viewport is already vertical, it's skipped when picking a new image;
        if it's currently showing and the viewport turns vertical, the hero
        automatically swaps to a different image.
-     Add new entries here as more images come in — nothing else needs to change. */
-  const HERO_IMAGES = [
-    { src: 'images/hero/hero-1.jpg',  focusX: 50 },
-    { src: 'images/hero/hero-2.jpg',  focusX: 50 },
-    { src: 'images/hero/hero-3.jpg',  focusX: 66 },
-    { src: 'images/hero/hero-4.jpg',  focusX: 50 },
-    { src: 'images/hero/hero-5.jpg',  focusX: 52 },
-    { src: 'images/hero/hero-6.jpg',  focusX: 50 },
-    { src: 'images/hero/hero-7.jpg',  focusX: 64 },
-    { src: 'images/hero/hero-8.jpg',  focusX: 50 },
-    { src: 'images/hero/hero-9.jpg',  focusX: 50 },
-    { src: 'images/hero/hero-10.jpg', focusX: 50 },
-    { src: 'images/hero/hero-11.jpg', focusX: 50 },
-    { src: 'images/hero/hero-12.jpg', focusX: 50 },
-    { src: 'images/hero/hero-14.jpg', focusX: 50 },
-    { src: 'images/hero/hero-15.jpg', focusX: 50, excludeVertical: true },
-    { src: 'images/hero/hero-20.jpg', focusX: 50, excludeVertical: true },
-    { src: 'images/hero/hero-21.jpg', focusX: 52 },
-    { src: 'images/hero/hero-22.jpg', focusX: 49 },
-    { src: 'images/hero/hero-23.jpg', focusX: 50 },
-    { src: 'images/hero/hero-24.jpg', focusX: 52 },
-    { src: 'images/hero/hero-25.jpg', focusX: 47 },
-    { src: 'images/hero/hero-26.jpg', focusX: 50 },
-    { src: 'images/hero/hero-27.jpg', focusX: 40 },
-    { src: 'images/hero/hero-28.jpg', focusX: 33 },
-    { src: 'images/hero/hero-29.jpg', focusX: 58 },
-    { src: 'images/hero/hero-30.jpg', focusX: 46 }
-  ];
+     */
+  /* Hero images are discovered, not listed. The page looks for
+     images/hero/hero-1.jpg ... hero-<HERO_MAX>.jpg and shuffles whichever
+     of those files actually exist — so to REMOVE an image from the shuffle,
+     delete the file; to ADD one, upload it as the next free number (and, if
+     it's higher than HERO_MAX, raise HERO_MAX). Gaps in the numbering are
+     fine, and nothing else needs to change.
+
+     HERO_SETTINGS is optional, per-image tuning keyed by file number. Any
+     image not listed here uses focusX:50 and may appear in every layout. */
+  const HERO_MAX = 40;
+  const HERO_SETTINGS = {
+    3:  { focusX: 66 },
+    5:  { focusX: 52 },
+    7:  { focusX: 64 },
+    15: { excludeVertical: true },
+    20: { excludeVertical: true },
+    21: { focusX: 52 },
+    22: { focusX: 49 },
+    24: { focusX: 52 },
+    25: { focusX: 47 },
+    27: { focusX: 40 },
+    28: { focusX: 33 },
+    29: { focusX: 58 },
+    30: { focusX: 46 }
+  };
+
+  function heroSrc(n){ return 'images/hero/hero-' + n + '.jpg'; }
+
+  async function heroExists(url){
+    try{
+      const r = await fetch(url, { method:'HEAD' });
+      return r.ok;
+    }catch(e){
+      return true; // can't check (e.g. opened as a local file) — assume it exists
+    }
+  }
+
+  async function discoverHeroImages(){
+    const nums = [];
+    for(let n = 1; n <= HERO_MAX; n++) nums.push(n);
+    const found = await Promise.all(nums.map(function(n){ return heroExists(heroSrc(n)); }));
+    return nums
+      .filter(function(n, i){ return found[i]; })
+      .map(function(n){ return Object.assign({ num:n, src:heroSrc(n), focusX:50 }, HERO_SETTINGS[n] || {}); });
+  }
+
+  let HERO_IMAGES = [];
+  let heroReady = false;
 
   const heroFrame = document.getElementById('heroFrame');
   const heroImgA = document.getElementById('heroImgA');
@@ -380,6 +406,7 @@
   let heroMode = 'landscape';
 
   function applyFocusToActiveImg(){
+    if(!heroReady) return;
     const focusX = HERO_IMAGES[heroCurrentIndex].focusX;
     heroActiveImg.style.objectPosition = (heroMode === 'vertical')
       ? focusX + '% 50%'
@@ -403,25 +430,31 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
+  // Remember the last image by its FILE NUMBER (not its position in the
+  // list), so adding or removing images never confuses "different from last".
+  function rememberHero(index){
+    try{ localStorage.setItem('heroLastNumber', String(HERO_IMAGES[index].num)); }catch(e){}
+  }
+
   function pickStartIndex(){
     let visited = null;
-    let lastIndex = null;
+    let lastNum = NaN;
     try{
       visited = localStorage.getItem('heroVisited');
-      lastIndex = parseInt(localStorage.getItem('heroCurrentIndex'), 10);
+      lastNum = parseInt(localStorage.getItem('heroLastNumber'), 10);
     }catch(e){ /* storage unavailable — fall through to random */ }
 
     if(!visited){
-      try{
-        localStorage.setItem('heroVisited', '1');
-        localStorage.setItem('heroCurrentIndex', '0');
-      }catch(e){}
-      return 0;
+      try{ localStorage.setItem('heroVisited', '1'); }catch(e){}
+      const first = HERO_IMAGES.findIndex(h => h.num === 1);
+      const idx = first !== -1 ? first : pickRandomIndex(null, isViewportVertical());
+      rememberHero(idx);
+      return idx;
     }
 
-    if(isNaN(lastIndex)) lastIndex = -1;
+    const lastIndex = HERO_IMAGES.findIndex(h => h.num === lastNum); // -1 if that file is gone
     const next = pickRandomIndex(lastIndex, isViewportVertical());
-    try{ localStorage.setItem('heroCurrentIndex', String(next)); }catch(e){}
+    rememberHero(next);
     return next;
   }
 
@@ -441,22 +474,46 @@
     const tmp = heroActiveImg;
     heroActiveImg = heroHiddenImg;
     heroHiddenImg = tmp;
-    try{ localStorage.setItem('heroCurrentIndex', String(index)); }catch(e){}
+    rememberHero(index);
   }
 
-  // Initial paint (no fade — set directly so it's visible immediately)
-  heroCurrentIndex = pickStartIndex();
-  heroImgA.src = HERO_IMAGES[heroCurrentIndex].src;
-  heroImgA.alt = heroAlt(heroCurrentIndex);
-  heroImgA.fetchPriority = 'high';
-  heroImgA.classList.add('is-visible');
+  // First-ever visit always opens on hero-1: start loading it straight away
+  // instead of waiting for the file check below. (Returning visitors get a
+  // random image, so they paint as soon as the check finishes — a fraction
+  // of a second.)
+  let heroFirstVisit = false;
+  try{ heroFirstVisit = !localStorage.getItem('heroVisited'); }catch(e){}
+  if(heroFirstVisit){
+    heroImgA.src = heroSrc(1);
+    heroImgA.fetchPriority = 'high';
+    heroImgA.classList.add('is-visible');
+  }
 
-  // Idle rotation every 5 minutes while the page stays open
   const HERO_IDLE_MS = 5 * 60 * 1000;
-  setInterval(function(){
-    const next = pickRandomIndex(heroCurrentIndex, heroMode === 'vertical');
-    crossfadeHeroTo(next);
-  }, HERO_IDLE_MS);
+
+  discoverHeroImages().then(function(list){
+    HERO_IMAGES = list;
+    if(HERO_IMAGES.length === 0) return;
+    heroReady = true;
+
+    heroCurrentIndex = pickStartIndex();
+    const startSrc = HERO_IMAGES[heroCurrentIndex].src;
+    if(heroImgA.getAttribute('src') !== startSrc){
+      heroImgA.src = startSrc; // returning visit, or hero-1 has been removed
+    }
+    heroImgA.alt = heroAlt(heroCurrentIndex);
+    heroImgA.fetchPriority = 'high';
+    heroImgA.classList.add('is-visible');
+
+    sizeHero();               // may swap out a vertical-excluded image
+    applyFocusToActiveImg();
+
+    // Idle rotation every 5 minutes while the page stays open
+    setInterval(function(){
+      const next = pickRandomIndex(heroCurrentIndex, heroMode === 'vertical');
+      crossfadeHeroTo(next);
+    }, HERO_IDLE_MS);
+  });
 
   /* Fit the hero to exactly fill the space below the header, so the contact
      strip stays off-screen until the user scrolls — regardless of window size. */
@@ -522,7 +579,7 @@
 
       // If the currently showing image is flagged excludeVertical, swap it
       // out to one that works for vertical cropping.
-      if(HERO_IMAGES[heroCurrentIndex].excludeVertical){
+      if(heroReady && HERO_IMAGES[heroCurrentIndex].excludeVertical){
         crossfadeHeroTo(pickRandomIndex(heroCurrentIndex, true));
       } else if(heroMode !== previousMode){
         applyFocusToActiveImg();
