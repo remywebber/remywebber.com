@@ -251,11 +251,39 @@
   const p = projects.find(pr => pr.slug === CURRENT_SLUG) || projects[0];
   const stillsColumn = document.getElementById('stillsColumn');
 
-  let stillsHtml = '';
-  for(let n = 1; n <= p.count; n++){
-    stillsHtml += '<img src="' + stillUrl(p, n) + '" alt="' + p.title + ' — ' + p.meta + ', still ' + n + ', cinematography by Remy Webber" loading="' + (n === 1 ? 'eager' : 'lazy') + '">';
+  /* Stills are discovered, not assumed. "count" is only the highest image
+     number to look for: any number with no file is skipped, so deleting
+     images (or leaving gaps in the numbering) never leaves an empty frame.
+     To add more stills, upload them and raise "count" to the highest number. */
+  async function stillExists(url){
+    try{
+      const r = await fetch(url, { method:'HEAD' });
+      return r.ok;
+    }catch(e){
+      return true; // can't check (e.g. opened as a local file) — the error handler below still removes broken ones
+    }
   }
-  stillsColumn.innerHTML = stillsHtml;
+
+  (async function renderStills(){
+    const urls = [];
+    for(let n = 1; n <= p.count; n++) urls.push(stillUrl(p, n));
+    const found = await Promise.all(urls.map(stillExists));
+
+    const frag = document.createDocumentFragment();
+    let shown = 0;
+    urls.forEach(function(url, i){
+      if(!found[i]) return;
+      shown++;
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = p.title + ' \u2014 ' + p.meta + ', still ' + shown + ', cinematography by Remy Webber';
+      img.loading = shown === 1 ? 'eager' : 'lazy';
+      if(shown === 1) img.setAttribute('fetchpriority', 'high');
+      img.addEventListener('error', function(){ img.remove(); });
+      frag.appendChild(img);
+    });
+    stillsColumn.appendChild(frag);
+  })();
 
   document.addEventListener('keydown', (e) => {
     if(e.key === 'ArrowLeft') document.getElementById('prevProject').click();
